@@ -1,0 +1,136 @@
+
+name: KOK Voice Chat APK Build
+
+on: [push, workflow_dispatch]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v4
+
+      - name: Install Android SDK
+        run: |
+          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          SDKMANAGER_BIN="$(command -v sdkmanager || true)"
+          if [ -z "$SDKMANAGER_BIN" ] && [ -d "${SDK_ROOT}/cmdline-tools" ]; then
+            SDKMANAGER_BIN="$(find "${SDK_ROOT}/cmdline-tools" -maxdepth 3 -type f -name sdkmanager 2>/dev/null | head -n 1 || true)"
+          fi
+          if [ -z "$SDKMANAGER_BIN" ] || [ ! -x "$SDKMANAGER_BIN" ]; then
+            echo "::error::sdkmanager not found under ${SDK_ROOT}"
+            exit 1
+          fi
+          yes | "$SDKMANAGER_BIN" --licenses >/dev/null || true
+          "$SDKMANAGER_BIN" --install "platform-tools" "platforms;android-36" "build-tools;36.0.0"
+          SDK_LIST="$("$SDKMANAGER_BIN" --list || true)"
+          if printf '%s\n' "$SDK_LIST" | grep -Fq "platforms;android-36.1"; then
+            "$SDKMANAGER_BIN" --install "platforms;android-36.1"
+          fi
+          echo "ANDROID_HOME=${SDK_ROOT}" >> "$GITHUB_ENV"
+
+      - name: Create temporary debug keystore
+        run: |
+          if [ -f debug.keystore ]; then
+            echo "Existing debug.keystore detected."
+          elif [ -f debug.keystore.base64 ]; then
+            tr -d '\r\n ' < debug.keystore.base64 | base64 --decode > debug.keystore
+            echo "Restored debug.keystore from debug.keystore.base64."
+          else
+            keytool -genkeypair -v \
+              -keystore debug.keystore \
+              -storepass android \
+              -alias androiddebugkey \
+              -keypass android \
+              -keyalg RSA \
+              -keysize 2048 \
+              -validity 10000 \
+              -dname "CN=Android Debug,O=Android,C=US"
+          fi
+
+      - name: Verify Google Services config
+        env:
+          GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
+          GOOGLE_SERVICES_JSON_BASE64: ${{ secrets.GOOGLE_SERVICES_JSON_BASE64 }}
+        run: |
+          set -euo pipefail
+          if [ ! -f "app/google-services.json" ]; then
+            if [ -f "google-services.json" ]; then
+              mkdir -p app
+              cp google-services.json app/google-services.json
+              echo "Copied root google-services.json to app/google-services.json."
+            elif [ -n "${GOOGLE_SERVICES_JSON:-}" ]; then
+              mkdir -p app
+              printf '%s' "$GOOGLE_SERVICES_JSON" > app/google-services.json
+            elif [ -n "${GOOGLE_SERVICES_JSON_BASE64:-}" ]; then
+              mkdir -p app
+              printf '%s' "$GOOGLE_SERVICES_JSON_BASE64" | tr -d '\r\n ' | base64 --decode > app/google-services.json
+            else
+              echo "::error::Missing app/google-services.json. Commit app/google-services.json into app/ or set GOOGLE_SERVICES_JSON in GitHub Repository Secrets."
+              {
+                echo "### Missing Firebase Configuration (\`app/google-services.json\`)"
+                echo "Commit \`app/google-services.json\` inside \`app/\` or add \`GOOGLE_SERVICES_JSON\` in GitHub Repository Secrets."
+              } >> "$GITHUB_STEP_SUMMARY"
+              exit 1
+            fi
+          fi
+          python3 - <<'PY'
+          import base64, json, sys
+          pkg = "com.aistudio.kokvoicechat.mvxkqr"
+          with open("app/google-services.json", "r", encoding="utf-8-sig") as f:
+              raw = f.read().strip()
+          try:
+              data = json.loads(raw)
+          except json.JSONDecodeError:
+              try:
+                  decoded = base64.b64decode(raw, validate=True).decode("utf-8-sig").strip()
+                  data = json.loads(decoded)
+                  with open("app/google-services.json", "w", encoding="utf-8") as out:
+                      out.write(decoded)
+                  print("Decoded base64 GOOGLE_SERVICES_JSON into app/google-services.json.")
+              except Exception as exc:
+                  print(f"::error::app/google-services.json is not valid JSON: {exc}")
+                  sys.exit(1)
+          clients = data.get("client") or []
+          matched = [
+              c for c in clients
+              if (c.get("client_info") or {}).get("android_client_info", {}).get("package_name") == pkg
+          ]
+          if not matched:
+              print(f"::error::app/google-services.json does not contain an Android client for {pkg}.")
+              sys.exit(1)
+          has_web_client = any(
+              (o.get("client_type") == 3 and bool(o.get("client_id")))
+              for c in matched
+              for o in (
+                  (c.get("oauth_client") or [])
+                  + (((c.get("services") or {}).get("appinvite_service") or {}).get("other_platform_oauth_client") or [])
+              )
+          )
+          if not has_web_client:
+              print(f"::error::app/google-services.json for {pkg} is missing an OAuth Web Client (client_type=3).")
+              sys.exit(1)
+          print(f"Verified app/google-services.json for {pkg}.")
+          PY
+
+      - name: Build APK
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: KOK-Voice-Chat-APK
+          path: app/build/outputs/apk/debug/*.apk
+          

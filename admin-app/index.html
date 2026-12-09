@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>KOK VOICE CHAT — Master Admin Portal</title>
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <div id="auth-gate" class="auth-gate">
+    <div class="auth-card glass-card gold-border">
+      <div class="brand-badge">👑 KOK VOICE CHAT</div>
+      <h1>Master Admin Portal</h1>
+      <p class="subtitle">
+        Authorized Master Account Only: <strong>fezukhan197@gmail.com</strong>
+      </p>
+      <div id="api-key-box" class="api-key-box hidden">
+        <label for="firebase-api-key-input">Firebase Web API Key (from Firebase Console)</label>
+        <input
+          id="firebase-api-key-input"
+          type="password"
+          placeholder="Paste Web API Key if FIREBASE_WEB_API_KEY env var is unset"
+        />
+      </div>
+      <button id="google-signin-btn" class="btn-gold">Sign in with Google (Master Admin)</button>
+      <p id="auth-error" class="error-text"></p>
+      <p class="hint-text">Standalone admin web portal • Never embedded inside user mobile app</p>
+    </div>
+  </div>
+
+  <div id="admin-shell" class="admin-shell hidden">
+    <header class="topbar glass-card">
+      <div class="topbar-left">
+        <span class="brand-pill">👑 KOK VOICE CHAT ADMIN</span>
+        <span id="admin-email-badge" class="admin-email"></span>
+      </div>
+      <div class="topbar-actions">
+        <button id="refresh-all-btn" class="btn-outline">↻ Refresh Data</button>
+        <button id="signout-btn" class="btn-danger-outline">Sign Out</button>
+      </div>
+    </header>
+
+    <nav class="nav-tabs" id="nav-tabs">
+      <button class="tab-btn active" data-tab="overview">Overview & Alerts</button>
+      <button class="tab-btn" data-tab="users">Users & Wallets</button>
+      <button class="tab-btn" data-tab="orders">Payments & Refunds</button>
+      <button class="tab-btn" data-tab="gifts">Gift History</button>
+      <button class="tab-btn" data-tab="economy">Prices & Bonuses</button>
+      <button class="tab-btn" data-tab="rooms">Rooms & Broadcast</button>
+      <button class="tab-btn" data-tab="logs">Activity Logs</button>
+    </nav>
+
+    <main class="content">
+      <!-- OVERVIEW TAB -->
+      <section id="tab-overview" class="tab-panel active">
+        <div class="stats-grid" id="stats-grid"></div>
+        <div class="glass-card panel-block">
+          <div class="panel-header">
+            <h2>🚨 Suspicious Transaction & Fraud Alerts</h2>
+            <span class="muted">Real-time anomaly checks</span>
+          </div>
+          <div id="alerts-list" class="stack-list"></div>
+        </div>
+      </section>
+
+      <!-- USERS TAB -->
+      <section id="tab-users" class="tab-panel hidden">
+        <div class="glass-card panel-block">
+          <div class="panel-header">
+            <h2>Users Directory</h2>
+            <div class="search-row">
+              <input id="user-search-input" type="text" placeholder="Search UID, KOK Display ID, Username, Email..." />
+              <button id="user-search-btn" class="btn-gold small">Search</button>
+            </div>
+          </div>
+          <div id="users-table-wrap" class="table-wrap"></div>
+        </div>
+
+        <div id="user-inspector" class="glass-card panel-block hidden">
+          <div class="panel-header">
+            <h2 id="inspected-user-title">User Inspector</h2>
+            <button id="close-inspector-btn" class="btn-outline small">Close</button>
+          </div>
+          <div id="inspected-user-meta" class="meta-pills"></div>
+
+          <div class="forms-grid">
+            <div class="sub-card">
+              <h3>Adjust Coins (0 SP)</h3>
+              <select id="coin-bucket">
+                <option value="AVAILABLE">Available Coins (Real / Giftable)</option>
+                <option value="BONUS">Bonus Coins (Rewards / Promotions)</option>
+              </select>
+              <input id="coin-delta" type="number" placeholder="Amount (+ to add, - to deduct)" />
+              <input id="coin-reason" type="text" placeholder="Reason (e.g., Manual Support Adjustment)" />
+              <button id="apply-coin-btn" class="btn-gold">Apply Coin Change</button>
+            </div>
+
+            <div class="sub-card">
+              <h3>SP & Level Calibration (1–100)</h3>
+              <input id="sp-target-input" type="number" min="0" placeholder="Exact SP (10M SP per Level)" />
+              <input id="sp-reason-input" type="text" placeholder="Calibration reason" />
+              <button id="apply-sp-btn" class="btn-gold">Update SP & Recalculate Level</button>
+            </div>
+
+            <div class="sub-card">
+              <h3>VIP / SVIP, Medals & Frames</h3>
+              <select id="vip-tier-select">
+                <option value="NONE">NONE</option>
+                <option value="VIP">VIP</option>
+                <option value="SVIP">SVIP</option>
+              </select>
+              <select id="grant-medal-select">
+                <option value="">-- Grant Medal (Optional) --</option>
+                <option value="medal_bronze_king">Bronze King (Lv 10)</option>
+                <option value="medal_silver_royal">Silver Royal (Lv 20)</option>
+                <option value="medal_golden_king">Golden King (Lv 30)</option>
+                <option value="medal_diamond">Diamond (Lv 40)</option>
+                <option value="medal_royal_king">Royal King (Lv 50)</option>
+                <option value="medal_legendary">Legendary (Lv 60)</option>
+                <option value="medal_emperor">Emperor (Lv 70)</option>
+                <option value="medal_celestial">Celestial (Lv 80)</option>
+                <option value="medal_phoenix_legend">Phoenix Legend (Lv 90)</option>
+                <option value="medal_ultimate_king">Ultimate King (Lv 100)</option>
+                <option value="medal_vip_guardian">VIP Guardian</option>
+                <option value="medal_svip_sovereign">SVIP Sovereign</option>
+                <option value="medal_gift_generous">Generous Heart</option>
+                <option value="medal_gift_benefactor">Galaxy Benefactor</option>
+              </select>
+              <select id="grant-frame-select">
+                <option value="">-- Grant Frame (Optional) --</option>
+                <option value="frame_lv10_bronze">Bronze King Frame (Lv 10)</option>
+                <option value="frame_lv20_silver">Silver Royal Frame (Lv 20)</option>
+                <option value="frame_lv30_golden">Golden King Frame (Lv 30)</option>
+                <option value="frame_lv40_diamond">Diamond Sovereign (Lv 40)</option>
+                <option value="frame_lv50_royal">Royal King Frame (Lv 50)</option>
+                <option value="frame_lv60_legendary">Legendary Aura (Lv 60)</option>
+                <option value="frame_lv70_emperor">Emperor Crown (Lv 70)</option>
+                <option value="frame_lv80_celestial">Celestial Halo (Lv 80)</option>
+                <option value="frame_lv90_phoenix">Phoenix Legend (Lv 90)</option>
+                <option value="frame_lv100_ultimate">Ultimate King (Lv 100)</option>
+                <option value="frame_vip_violet">VIP Violet Crest</option>
+                <option value="frame_svip_gold">SVIP Imperial Gold</option>
+                <option value="frame_gift_patron">Starlight Patron</option>
+                <option value="frame_gift_dragon">Celestial Dragon</option>
+                <option value="frame_event_lotus">Royal Lotus Gala (Special Event)</option>
+                <option value="frame_event_star">KOK Anniversary Gold (Special Event)</option>
+              </select>
+              <button id="apply-cosmetics-btn" class="btn-gold">Update VIP & Cosmetics</button>
+            </div>
+          </div>
+
+          <h3>Recent User Transactions</h3>
+          <div id="inspected-user-tx" class="table-wrap"></div>
+        </div>
+      </section>
+
+      <!-- ORDERS TAB -->
+      <section id="tab-orders" class="tab-panel hidden">
+        <div class="glass-card panel-block">
+          <div class="panel-header">
+            <h2>Payment Orders, Approvals & Refunds</h2>
+            <span class="muted">Server-verified recharge ledger</span>
+          </div>
+          <div id="orders-table-wrap" class="table-wrap"></div>
+        </div>
+      </section>
+
+      <!-- GIFTS TAB -->
+      <section id="tab-gifts" class="tab-panel hidden">
+        <div class="glass-card panel-block">
+          <div class="panel-header">
+            <h2>Recent Platform Gift History</h2>
+            <span class="muted">Verified 1 SP = 1 Coin non-self sends</span>
+          </div>
+          <div id="gifts-table-wrap" class="table-wrap"></div>
+        </div>
+      </section>
+
+      <!-- ECONOMY CONFIG TAB -->
+      <section id="tab-economy" class="tab-panel hidden">
+        <div class="glass-card panel-block">
+          <div class="panel-header">
+            <h2>Dynamic Economy Config (app_config/economy)</h2>
+            <button id="save-economy-btn" class="btn-gold">Save Economy Changes</button>
+          </div>
+
+          <div class="forms-grid">
+            <div class="sub-card">
+              <h3>Global Bonus Rewards</h3>
+              <label>Daily Bonus Coins</label>
+              <input id="eco-daily-bonus" type="number" min="0" />
+              <label>Welcome Bonus Coins</label>
+              <input id="eco-welcome-bonus" type="number" min="0" />
+              <label>Referral Reward Coins</label>
+              <input id="eco-referral-bonus" type="number" min="0" />
+            </div>
+            <div class="sub-card">
+              <h3>Milestone Bonus Coins (Lv 10..100)</h3>
+              <div id="eco-milestones-grid" class="mini-grid"></div>
+            </div>
+          </div>
+
+          <h3>6 Official Recharge Packages (INR → Available Coins)</h3>
+          <div id="eco-packages-wrap" class="table-wrap"></div>
+        </div>
+      </section>
+
+      <!-- ROOMS & BROADCAST TAB -->
+      <section id="tab-rooms" class="tab-panel hidden">
+        <div class="forms-grid">
+          <div class="glass-card panel-block">
+            <h2>Global / Targeted Notification Broadcast</h2>
+            <input id="broadcast-target-uid" type="text" placeholder="Optional Target UID (leave blank for ALL users)" />
+            <input id="broadcast-title" type="text" placeholder="Notification Title" />
+            <textarea id="broadcast-body" rows="3" placeholder="Message body..."></textarea>
+            <button id="send-broadcast-btn" class="btn-gold">Send Broadcast Notification</button>
+          </div>
+        </div>
+        <div class="glass-card panel-block">
+          <h2>Active Live Voice Rooms</h2>
+          <div id="rooms-table-wrap" class="table-wrap"></div>
+        </div>
+      </section>
+
+      <!-- LOGS TAB -->
+      <section id="tab-logs" class="tab-panel hidden">
+        <div class="glass-card panel-block">
+          <div class="panel-header">
+            <h2>Admin Activity Audit Logs</h2>
+            <span class="muted">Immutable admin action history</span>
+          </div>
+          <div id="logs-table-wrap" class="table-wrap"></div>
+        </div>
+      </section>
+    </main>
+
+    <div id="toast" class="toast hidden"></div>
+  </div>
+
+  <script type="module" src="./app.js"></script>
+</body>
+</html>
